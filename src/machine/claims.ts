@@ -116,6 +116,8 @@ async function claimOne(
   const rt = route(project, c.issue.title, c.issue.description);
   const rctx = recordCtx(ctx, project.key, id); // F1: a stop scoped to this issue or project stops the claim at its next action
   try {
+    // Project path: Linear label poll unless the caller marks a direct Orca assignment.
+    // GitHub pull and GitHub direct assignment use the same guard via admitProjectPickup.
     const made = await claimIssue(rctx, {
       issue: c.issue,
       project,

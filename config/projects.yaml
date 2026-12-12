@@ -9,6 +9,19 @@ labels:
   agent: { supported: [agent-ready, claude, codex], human: human, unsupported: [gemini, manus, tunip, tweak] }
   lifecycle: [Ready, In-Agent, Needs-Human, Review-Ready, Blocked]
   allowDeps: allow-deps
+# ADR JRF-436: https://linear.app/jrf/issue/JRF-436/adr-agent-to-agent-communication-architecture
+# ORA (work) is sealed and is not configured in this JRF file. ADI collab uses workspace key PFI.
+# autoMerge is false: only Royce merges. Crosswalk is a secondary ping, not a primary channel.
+a2a:
+  adr: JRF-436
+  adrUrl: https://linear.app/jrf/issue/JRF-436/adr-agent-to-agent-communication-architecture
+  autoMerge: false
+  mergeAuthority: royce-only
+  coordinator: { preferred: orca, alternative: antigravity }
+  pickup: { pollIntervalMin: 5 }
+  comms:
+    channels: [linear, github, captain-barnacles, muse]
+    crosswalk: secondary-ping
 defaults:
   timezone: America/New_York
   # Agents' network allowlist (§13.3 b): the pilots are JavaScript repos, so the npm registry (npm, pnpm, bun) and yarn's. Any other
@@ -23,6 +36,7 @@ defaults:
   done: review
 projects:
   bouncr:
+    lane: personal
     linearProject: 0ca67822-6416-447b-b7b2-08ab2a7346dd
     repos:
       api:
@@ -51,6 +65,7 @@ projects:
         - { match: [ios, mobile, expo, api, "leaderboard api"], repo: api }
         - { match: [web, game, level, browser], repo: web }
   smart-dispatcher:
+    lane: personal
     linearProject: a0d17ec1-b237-4481-9efb-1eff9fe69efe
     repos:
       main:
@@ -66,6 +81,7 @@ projects:
     conventions: [AGENTS.md, WORK_LOG.md]
     coexist: { prReview: existing-orca-automation, githubIssues: leave-to-agent-fix }
   jr-learning-plus:
+    lane: family
     linearProject: 70904929-eeb0-4b22-b8ab-e64907031c9a
     repos:
       main:
@@ -77,6 +93,7 @@ projects:
         ui: { kind: web, paths: [apps/], dev: [pnpm, dev], url: "http://localhost:3000" }
     routing: { default: main, rules: [] }
   jr-travel-atlas:
+    lane: personal
     linearProject: 65410a74-7fa2-4dbb-8494-54e3a90a4f95
     repos:
       main:
@@ -91,6 +108,7 @@ projects:
         ui: { kind: web, paths: [client/], dev: [pnpm, dev], url: "http://localhost:5173" }
     routing: { default: main, rules: [] }
   wingmate-agents:
+    lane: personal
     linearProject: b4a973e6-1b00-440f-93a1-7084eedb091d
     repos:
       main:

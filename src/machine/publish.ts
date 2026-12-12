@@ -2,6 +2,8 @@
 // Review-Ready + In Review → `review`, as one journal entry with ordered steps (§6.6, Appendix D). It runs only in the dispatcher's
 // own process with the owner's git and gh session; from the worktree it reads only the files it names, through `worktreeFile`.
 import { z } from "zod";
+import { planComms } from "../a2a/comms";
+import { releaseToRoyceGate } from "../a2a/loop";
 import { type ProjectConfig, type RepoConfig, repoFor } from "../config/schema";
 import { isBranchName } from "../git/refname";
 import { githubUrl, remoteBranch } from "../git/remote";
@@ -470,6 +472,19 @@ async function completionComment(ctx: Ctx, w: LinearWrites, r: WRecord, issue: L
 
 /** §8.1: `review` only once the PR is open and the issue is In Review; the Orca card follows (best effort). */
 async function toReview(ctx: Ctx, r: WRecord, wt: Worktree, pr: Pr): Promise<void> {
+  r.agentLoop = releaseToRoyceGate(r.agentLoop);
+  const comms = planComms(ctx.cfg.a2a.comms.channels);
+  await ctx.ledger.append({
+    at: ctx.now(),
+    issue: r.identifier,
+    type: "a2a_comms",
+    data: {
+      channels: comms.posted,
+      crosswalk: comms.crosswalk,
+      step: r.agentLoop.step,
+      autoMerge: false,
+    },
+  });
   await transition(ctx, r, "review", "finish_published", pr.url);
   r.pipelineStage = "pr";
   dropAttention(r, "publish_step_failed");

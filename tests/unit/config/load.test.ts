@@ -27,6 +27,15 @@ describe("loadConfig", () => {
       "wingmate-agents",
     ]);
     expect(cfg.projects.bouncr?.routing.default).toBe("api");
+    expect(cfg.a2a.adr).toBe("JRF-436");
+    expect(cfg.a2a.autoMerge).toBe(false);
+    expect(cfg.a2a.mergeAuthority).toBe("royce-only");
+    expect(cfg.a2a.comms.crosswalk).toBe("secondary-ping");
+    expect(cfg.projects.bouncr?.lane).toBe("personal");
+    expect(cfg.projects["jr-learning-plus"]?.lane).toBe("family");
+    expect(cfg.projects["jr-travel-atlas"]?.lane).toBe("personal");
+    expect(cfg.projects["smart-dispatcher"]?.lane).toBe("personal");
+    expect(cfg.projects["wingmate-agents"]?.lane).toBe("personal");
     expect(cfg.projects.bouncr?.repos.api?.setup).toEqual([
       ["npm", "ci", "--prefix", "api"],
       ["npm", "ci", "--prefix", "mobile"],

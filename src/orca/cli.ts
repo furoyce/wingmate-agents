@@ -19,7 +19,11 @@ export interface OrcaOptions {
   cwd?: string;
 }
 
-const DEFAULT_BIN = process.env.WINGMATE_ORCA_BIN ?? "/usr/local/bin/orca";
+/**
+ * Absolute binary. The Oct 7 sandbox miss (R36) is not a PATH lookup in this file: the dispatcher does not
+ * search PATH, and the kit sandbox still cannot see Orca's runtime. See docs/a2a-jrf-436.md.
+ */
+export const ORCA_DEFAULT_BIN = process.env.WINGMATE_ORCA_BIN ?? "/usr/local/bin/orca";
 const DEFAULT_TIMEOUT_MS = 60_000;
 
 const EnvelopeZ = z
@@ -34,7 +38,7 @@ const label = (args: string[]) => `orca ${args.slice(0, 2).join(" ")}`;
 
 /** Returns `result` of an ok envelope; throws `OrcaError` with the envelope's error code, `orca_timeout`, or `orca_unreachable` (no envelope at all). */
 export async function orca(args: string[], opts: OrcaOptions = {}): Promise<unknown> {
-  const r = await run([opts.bin ?? DEFAULT_BIN, ...args, "--json"], {
+  const r = await run([opts.bin ?? ORCA_DEFAULT_BIN, ...args, "--json"], {
     timeoutMs: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     ...(opts.cwd ? { cwd: opts.cwd } : {}),
   });
