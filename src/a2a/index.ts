@@ -14,6 +14,7 @@ export {
   LOOP_POSITIONS,
   AgentLoopSchema,
   applyLoopEvent,
+  assertLoopCanRaise,
   assertNoAutoMerge,
   attemptAutoMerge,
   initialAgentLoop,

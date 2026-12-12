@@ -35,7 +35,7 @@ The loop:
 
 Exit: Raise PR → Royce reviews (large changes and small fixes) → Royce merges.
 
-`releaseToRoyceGate` is the publish bridge. If the loop is already on clean validation, that pass is the exit (`exitVia: validation`). If publish's deterministic guards have already cleared and the loop was still on an earlier step, those guards are the validation evidence (`exitVia: dispatcher-gates`) and the record still stops at `royce-review`. A loop whose validation result is `issues`, or whose step is `fix`, does not get a PR.
+`releaseToRoyceGate` is the publish bridge, and `assertLoopCanRaise` runs before any push. If the loop is already on clean validation, that pass is the exit (`exitVia: validation`). A validation step that is still pending, and any earlier step, uses the dispatcher gates that cleared as the evidence (`exitVia: dispatcher-gates`). A loop whose validation result is `issues`, whose step is `fix`, or that took the fast path is refused before a pull request exists. The record then stops at `royce-review` only after the PR is open. An issue assigned to someone other than the workspace owner is skipped at eligibility, so the claim is not retried.
 
 The fast path (`openAdHoc("simple")`) bypasses the loop and cannot raise a PR through this exit. Complex ad hoc work (`openAdHoc("complex")`) starts at Design with no coordinator in front of it.
 

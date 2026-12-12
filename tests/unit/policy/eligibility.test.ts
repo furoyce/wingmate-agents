@@ -87,6 +87,7 @@ const record = (stage: "working" | "blocked") => ({
 const cases: [string, Partial<LinearIssue>, Partial<EligibilityCtx>, string][] = [
   ["todo + agent-ready is eligible", {}, {}, "eligible"],
   ["ORA issue on a JRF lane is sealed", { identifier: "ORA-12" }, {}, "lane_sealed"],
+  ["assignee other than the owner is skipped", { assigneeId: "someone-else" }, {}, "assignee_mismatch"],
   ["ADI issue on a JRF lane stays on PFI", { identifier: "ADI-4" }, {}, "lane_sealed"],
   ["backlog is not_todo", { state: { id: "s", name: "Backlog", type: "backlog" } }, {}, "not_todo"],
   ["archived", { archivedAt: "2026-10-01T00:00:00.000Z" }, {}, "archived"],

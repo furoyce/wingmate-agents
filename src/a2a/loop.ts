@@ -134,13 +134,8 @@ export function applyLoopEvent(loop: AgentLoopState, event: LoopEvent): AgentLoo
   return AgentLoopSchema.parse({ ...loop, step: "royce-review" });
 }
 
-/**
- * Park a guarded publish at the Royce gate. A loop already sitting on clean validation exits through that
- * pass. Any earlier step uses the dispatcher gates that already cleared as the validation evidence
- * (`exitVia: dispatcher-gates`). Issues found at validation refuse the PR so Fix can return to Design.
- * This never merges.
- */
-export function releaseToRoyceGate(loop: AgentLoopState): AgentLoopState {
+/** Throws when this loop must not open a pull request. Call it before any push. */
+export function assertLoopCanRaise(loop: AgentLoopState): void {
   assertNoAutoMerge(loop);
   if (loop.bypass || loop.path === "ad-hoc-fast") {
     refuse("fast_path_no_pr", "the fast path posts updates and does not raise a PR");
@@ -148,9 +143,20 @@ export function releaseToRoyceGate(loop: AgentLoopState): AgentLoopState {
   if (loop.validation === "issues" || loop.step === "fix") {
     refuse("loop_not_clear", "Validation found issues; Fix loops back to Design before another PR");
   }
+}
+
+/**
+ * Park a guarded publish at the Royce gate. Only a validation step that is already clean exits as
+ * `exitVia: validation`. A pending validation, and any earlier step, uses the dispatcher gates that
+ * cleared as the evidence (`exitVia: dispatcher-gates`). Issues, Fix, and the fast path throw before
+ * a pull request exists. This never merges.
+ */
+export function releaseToRoyceGate(loop: AgentLoopState): AgentLoopState {
+  assertLoopCanRaise(loop);
   if (loop.step === "royce-review") return loop;
   if (loop.step === "raise-pr") return applyLoopEvent(loop, { type: "enter_royce_gate" });
-  const exitVia = loop.step === "validation" ? "validation" : "dispatcher-gates";
+  const exitVia =
+    loop.step === "validation" && loop.validation === "clean" ? "validation" : "dispatcher-gates";
   let next: AgentLoopState =
     loop.step === "validation" ? loop : { ...loop, step: "validation", validation: "pending" };
   if (next.validation !== "clean") next = applyLoopEvent(next, { type: "validation_clean" });

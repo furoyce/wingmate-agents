@@ -41,6 +41,9 @@ export function evaluateCandidate(issue: LinearIssue, ctx: EligibilityCtx): Verd
   if (!lane.ok) return skip("lane_sealed", lane.detail);
   if (issue.archivedAt || issue.trashed) return skip("archived");
   if (issue.state.type !== "unstarted") return skip("not_todo", issue.state.name);
+  if (issue.assigneeId && issue.assigneeId !== ctx.cfg.workspace.owner) {
+    return skip("assignee_mismatch", "assignee does not match the claiming actor");
+  }
   if (ctx.pausedScopes.includes("global")) return skip("paused", "global");
   if (ctx.pausedScopes.includes(project.key)) return skip("paused", project.key);
 

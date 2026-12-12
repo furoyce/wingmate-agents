@@ -74,6 +74,14 @@ describe("JRF-436 agent loop", () => {
     expect(() => attemptAutoMerge()).toThrow(/auto-merge is disabled/);
   });
 
+  test("pending validation is dispatcher evidence, and a clean pass is the validation exit", () => {
+    const pending = walkToValidation();
+    expect(pending).toMatchObject({ step: "validation", validation: "pending" });
+    expect(releaseToRoyceGate(pending).exitVia).toBe("dispatcher-gates");
+    const clean = applyLoopEvent(pending, { type: "validation_clean" });
+    expect(releaseToRoyceGate(clean).exitVia).toBe("validation");
+  });
+
   test("a guarded publish from design parks at the Royce gate and does not merge", () => {
     const parked = releaseToRoyceGate(initialAgentLoop());
     expect(parked).toMatchObject({
