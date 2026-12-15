@@ -22,6 +22,10 @@ Config was one Linear workspace, team `JRF`, with no lane split, no circular age
 | Ad hoc fast path or full loop; four project pickup routes; duplicate-prevention guard | `src/a2a/pickup.ts`. Linear claims call `admitProjectPickup` before the exclusive record create |
 | Parallel channels; Crosswalk is only a ping | `src/a2a/comms.ts`. Publish records the channel plan on the ledger after the PR exists |
 
+![A2A architecture workflow (generic)](assets/a2a-architecture-workflow.gif)
+
+*A2A architecture workflow (generic).*
+
 The loop:
 
 1. Design
