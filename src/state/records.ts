@@ -1,6 +1,7 @@
 import { mkdir, readdir, rename } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
+import { AgentLoopSchema } from "../a2a/loop";
 import { NativeJobSchema } from "../native/protocol";
 import { WingmateError } from "../shared/errors";
 import type { Dirs } from "../shared/paths";
@@ -81,6 +82,8 @@ export const RecordSchema = z.object({
   stage: z.enum(STAGES),
   paused: z.boolean(),
   pipelineStage: z.enum(PIPELINE),
+  /** JRF-436 agent loop. Missing on records written before the field existed. */
+  agentLoop: AgentLoopSchema.default({}),
   provider: z.enum(["claude", "codex"]),
   tier: z.literal("best"),
   method: z.enum(["loop", "graph"]).nullable(),

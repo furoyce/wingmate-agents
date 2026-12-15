@@ -1,5 +1,6 @@
 // src/config/schema.ts — Zod schema for config/projects.yaml (spec §10.1) and the defaults merge.
 import { z } from "zod";
+import { ADR_ID, ADR_URL, LANES, type LaneId, defaultLane } from "../a2a/lanes";
 import {
   NATIVE_ADMISSION_HEADROOM_MS,
   NATIVE_CLEANUP_RESERVE_MS,
@@ -81,6 +82,7 @@ export const DefaultsSchema = z.object({
     })
     .default({}),
   autonomy: z.enum(["ask-first", "balanced", "autonomous"]).default("ask-first"),
+  // `merge` is rejected in withDefaults: JRF-436 forbids auto-merge. Only Royce merges.
   done: z.enum(["review", "merge", "deploy"]).default("review"),
   concurrency: Concurrency.default({}),
   quota: z
@@ -138,8 +140,35 @@ export const DefaultsSchema = z.object({
       "scripts/agent-*/**",
     ]),
 });
+const PrimaryChannel = z.enum(["linear", "github", "captain-barnacles", "muse"]);
+export const A2ASchema = z
+  .object({
+    adr: z.literal(ADR_ID).default(ADR_ID),
+    adrUrl: z.literal(ADR_URL).default(ADR_URL),
+    autoMerge: z.literal(false).default(false),
+    mergeAuthority: z.literal("royce-only").default("royce-only"),
+    coordinator: z
+      .object({
+        preferred: z.literal("orca").default("orca"),
+        alternative: z.literal("antigravity").default("antigravity"),
+      })
+      .default({}),
+    pickup: z
+      .object({
+        pollIntervalMin: z.number().int().positive().default(5),
+      })
+      .default({}),
+    comms: z
+      .object({
+        channels: z.array(PrimaryChannel).min(1).default(["linear", "github", "captain-barnacles", "muse"]),
+        crosswalk: z.literal("secondary-ping").default("secondary-ping"),
+      })
+      .default({}),
+  })
+  .default({});
 export const ProjectSchema = z.object({
   linearProject: z.string().uuid(),
+  lane: z.enum(["work", "adi", "family", "personal"]).optional(),
   repos: z.record(RepoSchema).refine((r) => Object.keys(r).length > 0, "at least one repo"),
   routing: z.object({
     default: z.string(),
@@ -178,6 +207,8 @@ export const ConfigSchema = z.object({
   workspace: z.object({
     linearWorkspace: z.string().uuid(),
     team: z.string().min(1),
+    /** PentForge uses workspace key PFI with team ADI. Defaults to `team` when omitted. */
+    key: z.string().min(1).optional(),
     owner: z.string().uuid(),
     approvers: z.array(z.string().uuid()).min(1),
   }),
@@ -192,14 +223,19 @@ export const ConfigSchema = z.object({
     lifecycle: z.array(z.string()).min(1),
     allowDeps: z.string().default("allow-deps"),
   }),
+  a2a: A2ASchema,
   defaults: DefaultsSchema,
   projects: z.record(ProjectSchema).refine((p) => Object.keys(p).length > 0, "at least one project"),
 });
 export type RawConfig = z.infer<typeof ConfigSchema>;
 export type RepoConfig = z.infer<typeof RepoSchema>;
 export interface ProjectConfig
-  extends Omit<z.infer<typeof ProjectSchema>, "autonomy" | "done" | "budgets" | "concurrency" | "timers"> {
+  extends Omit<
+    z.infer<typeof ProjectSchema>,
+    "autonomy" | "done" | "budgets" | "concurrency" | "timers" | "lane"
+  > {
   key: string;
+  lane: LaneId;
   autonomy: "ask-first" | "balanced" | "autonomous";
   done: "review" | "merge" | "deploy";
   budgets: z.infer<typeof Budgets>;
@@ -223,9 +259,44 @@ const deepMerge = <T extends object>(base: T, over: object | undefined): T => {
   }
   return out as T;
 };
+function assertLaneSeparation(team: string, workspaceKey: string, lanes: LaneId[]): void {
+  const unique = [...new Set(lanes)];
+  const fail = (message: string) => {
+    throw new WingmateError("config_invalid", message, "fix config/projects.yaml");
+  };
+  if (unique.includes("work") && (team !== LANES.work.team || unique.some((lane) => lane !== "work"))) {
+    fail("ORA work lane is sealed and cannot share a workspace with a non-Oracle lane");
+  }
+  if (team === LANES.work.team && unique.some((lane) => lane !== "work")) {
+    fail("team ORA is sealed: every project must use the work lane");
+  }
+  if (
+    unique.includes("adi") &&
+    (team !== LANES.adi.team ||
+      workspaceKey !== LANES.adi.workspaceKey ||
+      unique.some((lane) => lane !== "adi"))
+  ) {
+    fail("ADI collab lane requires team ADI, workspace key PFI, and no other lane in that workspace");
+  }
+  if (team === "JRF" && unique.some((lane) => lane === "work" || lane === "adi")) {
+    fail("JRF workspace only admits the family and personal lanes");
+  }
+  if ((unique.includes("family") || unique.includes("personal")) && (team === "ORA" || team === "ADI")) {
+    fail("family and personal lanes stay on team JRF");
+  }
+}
+
 /** Resolves every project against `defaults` and checks routing targets exist (spec §10.1, §10.3). */
 export function withDefaults(raw: RawConfig): Config {
+  if (raw.defaults.done === "merge") {
+    throw new WingmateError(
+      "config_invalid",
+      "auto-merge is forbidden (JRF-436): defaults.done must not be merge; only Royce merges",
+      "set done: review",
+    );
+  }
   const projects: Record<string, ProjectConfig> = {};
+  const lanes: LaneId[] = [];
   for (const [key, p] of Object.entries(raw.projects)) {
     // Match tickBudgetMs's 60-second precheck margin; reject configurations that could defer native requests forever.
     const tickBudget = Math.max(30, raw.defaults.dispatcher.precheckTimeoutSec - 60) * 1000;
@@ -259,18 +330,30 @@ export function withDefaults(raw: RawConfig): Config {
           "fix config/projects.yaml",
         );
     }
-    const { autonomy, done, budgets, concurrency, timers, ...rest } = p;
+    const { autonomy, done, budgets, concurrency, timers, lane, ...rest } = p;
+    const resolvedDone = done ?? raw.defaults.done;
+    if (resolvedDone === "merge") {
+      throw new WingmateError(
+        "config_invalid",
+        `auto-merge is forbidden (JRF-436): projects.${key}.done must not be merge; only Royce merges`,
+        "set done: review",
+      );
+    }
+    const resolvedLane = lane ?? defaultLane(raw.workspace.team);
+    lanes.push(resolvedLane);
     projects[key] = {
       ...rest,
       key,
+      lane: resolvedLane,
       autonomy: autonomy ?? raw.defaults.autonomy,
-      done: done ?? raw.defaults.done,
+      done: resolvedDone,
       budgets: deepMerge(raw.defaults.budgets, budgets),
       concurrency: deepMerge(raw.defaults.concurrency, concurrency),
       timers: deepMerge(raw.defaults.timers, timers),
       forbiddenPaths: [...raw.defaults.forbiddenPaths],
     };
   }
+  assertLaneSeparation(raw.workspace.team, raw.workspace.key ?? raw.workspace.team, lanes);
   return { ...raw, projects };
 }
 export const projectFor = (cfg: Config, linearProjectId: string): ProjectConfig | undefined =>

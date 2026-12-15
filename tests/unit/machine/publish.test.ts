@@ -573,6 +573,24 @@ describe("publish success and replay (§6.6, I4, I9)", () => {
     expect(completions(w)[0]?.body).not.toContain("unfin");
   });
 
+  test("a loop on fix or the fast path refuses before any push or pull request", async () => {
+    for (const loop of [
+      { step: "fix" as const, validation: "issues" as const, bypass: false, path: "project" as const },
+      { step: "design" as const, validation: "pending" as const, bypass: true, path: "ad-hoc-fast" as const },
+    ]) {
+      const { w, identifier, path } = await setup();
+      const r = await rec(w, identifier);
+      r.agentLoop = { ...r.agentLoop, ...loop };
+      await writeRecord(w.dirs, r);
+      w.git.changed.set(path, ["src/a.ts"]);
+      w.git.added.set(path, [{ path: "src/a.ts", line: "export const a = 1;" }]);
+      expect(await call(w, identifier)).toBe(false);
+      expect(w.git.pushed).toEqual([]);
+      expect(w.gh.prs).toEqual([]);
+      expect((await rec(w, identifier)).stage).toBe("working");
+    }
+  });
+
   test("push → PR → attachment → one completion comment → Review-Ready + In Review → stage review", async () => {
     const { w, identifier, path } = await setup();
     w.git.changed.set(path, ["src/a.ts"]);
@@ -582,6 +600,13 @@ describe("publish success and replay (§6.6, I4, I9)", () => {
     expect(w.gh.prs.length).toBe(1);
     const r = await rec(w, identifier);
     expect(r.stage).toBe("review");
+    expect(r.agentLoop).toMatchObject({
+      adr: "JRF-436",
+      step: "royce-review",
+      prRaised: true,
+      autoMerge: false,
+      mergedBy: null,
+    });
     expect(r.prs[0]?.url).toBe("https://github.com/fake/repo/pull/1");
     expect(r.gates.pr.verdict).toBe("PASS");
     expect(r.gates.pr.headSha).toBe("headsha");

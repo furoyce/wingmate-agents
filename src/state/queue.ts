@@ -23,6 +23,8 @@ export const SKIP_REASONS = [
   "live_owner",
   "not_todo",
   "archived",
+  "lane_sealed",
+  "assignee_mismatch",
 ] as const;
 
 export const QueueSchema = z.object({

@@ -1,3 +1,4 @@
+import { laneAdmitsIdentifier } from "../a2a/lanes";
 import type { Config, ProjectConfig } from "../config/schema";
 import { projectFor } from "../config/schema";
 import type { FleetSnapshot, LinearHistoryEntry, LinearIssue } from "../ports";
@@ -36,8 +37,13 @@ const skip = (reason: SkipReason, detail: string | null = null): Verdict => ({
 export function evaluateCandidate(issue: LinearIssue, ctx: EligibilityCtx): Verdict {
   const project = issue.projectId ? projectFor(ctx.cfg, issue.projectId) : undefined;
   if (!project) return skip("not_todo", "not a pilot project");
+  const lane = laneAdmitsIdentifier(project.lane, issue.identifier);
+  if (!lane.ok) return skip("lane_sealed", lane.detail);
   if (issue.archivedAt || issue.trashed) return skip("archived");
   if (issue.state.type !== "unstarted") return skip("not_todo", issue.state.name);
+  if (issue.assigneeId && issue.assigneeId !== ctx.cfg.workspace.owner) {
+    return skip("assignee_mismatch", "assignee does not match the claiming actor");
+  }
   if (ctx.pausedScopes.includes("global")) return skip("paused", "global");
   if (ctx.pausedScopes.includes(project.key)) return skip("paused", project.key);
 

@@ -95,6 +95,16 @@ flowchart TD
 
 ---
 
+## Agent loop (JRF-436)
+
+Wingmate follows Royce's Agent-to-Agent architecture ([JRF-436](https://linear.app/jrf/issue/JRF-436/adr-agent-to-agent-communication-architecture)). The coordination cycle is design → coding → review → deployment → testing → code review → validation. Review and the later code-review pass are different steps. Validation issues go to fix and the cycle returns to design. A clean validation raises a PR and stops at Royce's review gate. Only Royce merges. There is no auto-merge.
+
+Linear stays the source of truth across four lanes. The Oracle team `ORA` is sealed and is not mixed into this JRF config. Family and personal projects share team `JRF`. Adi collab is PentForge team `ADI` with workspace key `PFI`. Project pickup (Linear label poll, Linear direct assignment, GitHub issue pull, GitHub direct assignment) goes through one duplicate-prevention guard. Ad hoc work can take a fast path or the full loop. Linear, GitHub, Captain Barnacles, and Muse are parallel channels. Crosswalk is only a wake-up ping.
+
+The inner safety gates below are unchanged: they are the evidence Validation checks before a PR. Details, including why `orca` is unreachable inside the agent sandbox (R36), are in [docs/a2a-jrf-436.md](docs/a2a-jrf-436.md).
+
+---
+
 ## 📦 How to Ship & Distribute Wingmate
 
 Wingmate is designed for zero-friction distribution across different engineering workflows:

@@ -2,6 +2,7 @@
 // (tick, unfinished claim steps) and the reroute launch.
 import { basename, join } from "node:path";
 import { z } from "zod";
+import { admitProjectPickup } from "../a2a/pickup";
 import { type ProjectConfig, type RepoConfig, repoFor } from "../config/schema";
 import { qualifiedBase } from "../git/refname";
 import { githubUrl, remoteBranch } from "../git/remote";
@@ -44,6 +45,8 @@ export interface ClaimInput {
   routing: WRecord["routing"];
   cycle?: number;
   existingStatusCommentId?: string | null;
+  /** Orca assigned this issue directly, so the label poll is not the pickup route. */
+  directAssignment?: boolean;
 }
 
 export const CLAIM_STEPS = ["linear", "worktree", "kit", "launch", "orcaMeta"];
@@ -92,6 +95,26 @@ export async function claimIssue(ctx: Ctx, c: ClaimInput): Promise<WRecord> {
   r.linear.lifecycleLabelAtClaim = lifecycleOf(ctx, c.issue);
   r.linear.lifecycleLabel = r.linear.lifecycleLabelAtClaim;
   r.linear.state = c.issue.state.name;
+  const admission = admitProjectPickup({
+    identifier: c.issue.identifier,
+    lane: c.project.lane,
+    stateType: c.issue.state.type,
+    assigneeId: c.issue.assigneeId,
+    actorId: ctx.cfg.workspace.owner,
+    lockHolder: null,
+    source: "linear",
+    direct: c.directAssignment === true,
+  });
+  if (!admission.ok) {
+    throw new WingmateError(admission.reason, `${c.issue.identifier}: ${admission.detail}`);
+  }
+  r.agentLoop = {
+    ...r.agentLoop,
+    path: "project",
+    route: admission.route,
+    coordinator: ctx.cfg.a2a.coordinator.preferred,
+    bypass: false,
+  };
   await createRecordExclusive(ctx.dirs, r); // step 1: the claim itself (O_EXCL)
   trackRecord(r); // F1: every later write of this claim is a compare-and-write
   const entry = await ctx.journal.intent({

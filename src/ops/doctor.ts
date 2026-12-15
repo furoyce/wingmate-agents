@@ -360,10 +360,10 @@ export async function doctor(ctx: Ctx, o: DoctorOptions): Promise<DoctorReport> 
         "orca_from_sandbox",
         reach === true,
         reach === true
-          ? "reachable: D14 residual — an agent can start processes outside the sandbox through Orca; new kits need no Orca access: they enqueue local spawn intents for dispatcher-launched reviewers"
+          ? "reachable: D14 residual — an agent can start processes outside the sandbox through Orca; new kits need no Orca access: they enqueue local spawn intents for dispatcher-launched reviewers (R36, docs/a2a-jrf-436.md)"
           : reach === false
-            ? "unreachable: new kits enqueue local spawn intents for dispatcher-launched reviewers; legacy kits that spawn through Orca cannot start roles (re-queue the issue to upgrade its kit)"
-            : "unknown (no result line): direct Orca access is unproven; new kits enqueue local spawn intents for dispatcher-launched reviewers",
+            ? "unreachable: new kits enqueue local spawn intents for dispatcher-launched reviewers; legacy kits that spawn through Orca cannot start roles (re-queue the issue to upgrade its kit). R36 is the sandbox deny of Orca's runtime, not a repo PATH miss (docs/a2a-jrf-436.md)"
+            : "unknown (no result line): direct Orca access is unproven; new kits enqueue local spawn intents for dispatcher-launched reviewers (R36, docs/a2a-jrf-436.md)",
         false,
       );
       if (outcome.codex === null)

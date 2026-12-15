@@ -2,6 +2,8 @@
 // Review-Ready + In Review → `review`, as one journal entry with ordered steps (§6.6, Appendix D). It runs only in the dispatcher's
 // own process with the owner's git and gh session; from the worktree it reads only the files it names, through `worktreeFile`.
 import { z } from "zod";
+import { planComms } from "../a2a/comms";
+import { assertLoopCanRaise, releaseToRoyceGate } from "../a2a/loop";
 import { type ProjectConfig, type RepoConfig, repoFor } from "../config/schema";
 import { isBranchName } from "../git/refname";
 import { githubUrl, remoteBranch } from "../git/remote";
@@ -47,7 +49,9 @@ export interface GuardFailure {
     | "dependency_policy"
     | "validate_stale"
     | "diff_too_large"
-    | "push_rejected";
+    | "push_rejected"
+    | "loop_not_clear"
+    | "fast_path_no_pr";
   lines: string[];
   /** F4: a finding is in a commit the push sends, where a fix committed on top leaves it. */
   committed?: boolean;
@@ -328,6 +332,8 @@ export async function publish(
     const scanned = `${body}\n${completionSummary}`;
     const failure = await runGuards(ctx, r, issue, title, scanned, head);
     if (failure) return await refusePublish(ctx, r, issue, failure, rec);
+    const loopRefusal = refusedLoop(r);
+    if (loopRefusal) return await refusePublish(ctx, r, issue, loopRefusal, rec);
     const limitations = intent.payload.repos
       .filter((name) => name !== r.repo && Object.hasOwn(project.repos, name))
       .map((name) => `repo ${name} is not published (one repository per issue in slice 1)`);
@@ -470,6 +476,19 @@ async function completionComment(ctx: Ctx, w: LinearWrites, r: WRecord, issue: L
 
 /** §8.1: `review` only once the PR is open and the issue is In Review; the Orca card follows (best effort). */
 async function toReview(ctx: Ctx, r: WRecord, wt: Worktree, pr: Pr): Promise<void> {
+  r.agentLoop = releaseToRoyceGate(r.agentLoop);
+  const comms = planComms(ctx.cfg.a2a.comms.channels);
+  await ctx.ledger.append({
+    at: ctx.now(),
+    issue: r.identifier,
+    type: "a2a_comms",
+    data: {
+      channels: comms.posted,
+      crosswalk: comms.crosswalk,
+      step: r.agentLoop.step,
+      autoMerge: false,
+    },
+  });
   await transition(ctx, r, "review", "finish_published", pr.url);
   r.pipelineStage = "pr";
   dropAttention(r, "publish_step_failed");
@@ -493,8 +512,23 @@ async function stepFailed(ctx: Ctx, r: WRecord, entryId: string, err: unknown): 
   await saveRecord(ctx, r); // an abort is no failed step, but what it already did is kept all the same
 }
 
+/** A loop that must not raise a PR, as a guard refusal. Nothing is pushed when this returns. */
+function refusedLoop(r: WRecord): GuardFailure | null {
+  try {
+    assertLoopCanRaise(r.agentLoop);
+    return null;
+  } catch (e) {
+    if (!(e instanceof WingmateError)) throw e;
+    if (e.code !== "loop_not_clear" && e.code !== "fast_path_no_pr" && e.code !== "auto_merge_forbidden")
+      throw e;
+    return { code: e.code === "fast_path_no_pr" ? "fast_path_no_pr" : "loop_not_clear", lines: [e.message] };
+  }
+}
+
 /** The journaled steps; each one done in an earlier attempt of this entry is skipped (its receipt reused). */
 async function pushAndComplete(ctx: Ctx, r: WRecord, issue: LinearIssue, c: Cleared): Promise<boolean> {
+  // Same check as publish(), so a replay cannot open a pull request after the loop has been refused.
+  assertLoopCanRaise(r.agentLoop);
   const entry = await publishEntry(ctx, r, c.head);
   const done = (step: string) => entry.steps.some((s) => s.name === step && s.state === "done");
   const w = new LinearWrites(ctx);

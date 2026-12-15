@@ -1,4 +1,5 @@
 // src/machine/states.ts — the only edges (§5.2.1; invariant I6 asserts this table) and the record mutations every step shares.
+import { type LoopEvent, applyLoopEvent } from "../a2a/loop";
 import { capMinFor } from "../policy/timers";
 import { WingmateError } from "../shared/errors";
 import type { PipelineStage, Stage, WRecord } from "../state/records";
@@ -111,6 +112,23 @@ export function endAttempt(ctx: Ctx, r: WRecord, outcome: string, reason: string
     last.outcome = outcome;
     last.reason = reason;
   }
+}
+
+/**
+ * JRF-436 clockwise cycle. The inner gate pipeline (`enterPipelineStage`) stays the deterministic
+ * evidence bundle; this is the coordination loop (Design through Fix, then the Royce gate).
+ */
+export async function advanceAgentLoop(ctx: Ctx, r: WRecord, event: LoopEvent): Promise<void> {
+  const from = r.agentLoop.step;
+  const next = applyLoopEvent(r.agentLoop, event);
+  r.agentLoop = next;
+  r.updatedAt = ctx.now();
+  await ctx.ledger.append({
+    at: ctx.now(),
+    issue: r.identifier,
+    type: "agent_loop",
+    data: { from, to: next.step, event: event.type, cycle: next.cycle },
+  });
 }
 
 /** §9.6: a new pipeline stage restarts its timers with that stage's own cap. */

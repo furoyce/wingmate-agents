@@ -48,6 +48,32 @@ describe("ConfigSchema", () => {
     // D14 extension (spike 2026-10-06): Codex reads outside the worktree; widen only when the owner says so
     expect(cfg.defaults.providers.coordinatorCascade).toEqual(["claude"]);
     expect(cfg.projects.bouncr?.autonomy).toBe("ask-first");
+    expect(cfg.projects.bouncr?.lane).toBe("personal");
+    expect(cfg.a2a.adr).toBe("JRF-436");
+    expect(cfg.a2a.autoMerge).toBe(false);
+    expect(cfg.a2a.coordinator).toEqual({ preferred: "orca", alternative: "antigravity" });
+  });
+  test("rejects auto-merge and a sealed ORA lane mixed into JRF", () => {
+    const merge = ConfigSchema.parse({
+      ...minimal,
+      defaults: { ...minimal.defaults, done: "merge" },
+    });
+    expect(() => withDefaults(merge)).toThrow(/auto-merge/);
+    const sealed = ConfigSchema.parse({
+      ...minimal,
+      projects: { bouncr: { ...minimal.projects.bouncr, lane: "work" } },
+    });
+    expect(() => withDefaults(sealed)).toThrow(/sealed/);
+    const adi = ConfigSchema.parse({
+      ...minimal,
+      workspace: { ...minimal.workspace, team: "ADI" },
+    });
+    expect(() => withDefaults(adi)).toThrow(/PFI/);
+    const pentforge = ConfigSchema.parse({
+      ...minimal,
+      workspace: { ...minimal.workspace, team: "ADI", key: "PFI" },
+    });
+    expect(withDefaults(pentforge).projects.bouncr?.lane).toBe("adi");
   });
   test("rejects a repo with empty gates", () => {
     const bad = structuredClone(minimal);
