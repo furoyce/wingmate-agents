@@ -36,13 +36,13 @@
 
 ---
 
-## Architecture
+## Architecture at a glance
 
 ![A2A architecture workflow (generic)](docs/assets/a2a-architecture-workflow.gif)
 
 *A2A architecture workflow (generic): the issue tracker, coordinator, and 8-step circular agent loop.*
 
-Details: [docs/a2a-jrf-436.md](docs/a2a-jrf-436.md).
+See [🏗️ Architecture](#️-architecture) below for the component diagram, and [docs/a2a-jrf-436.md](docs/a2a-jrf-436.md) for the full loop.
 
 ---
 
