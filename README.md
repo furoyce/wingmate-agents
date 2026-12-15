@@ -36,6 +36,16 @@
 
 ---
 
+## Architecture
+
+![A2A architecture workflow (generic)](docs/assets/a2a-architecture-workflow.gif)
+
+*A2A architecture workflow (generic): the issue tracker, coordinator, and 8-step circular agent loop.*
+
+Details: [docs/a2a-jrf-436.md](docs/a2a-jrf-436.md).
+
+---
+
 ## ⚡ Why Wingmate as a Plugin?
 
 Coding agents like **Orca ADE**, **Claude Code**, and **OpenAI Codex** are already exceptional at conversational code reasoning, editing, and tool execution. Developers do not need another chat window.
