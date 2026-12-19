@@ -48,7 +48,7 @@ Native iOS \`ui-smoke\` also requires ending your turn immediately; the dispatch
 Before every gate read new files in \`.wingmate/inbox/\`; owner notes may be waiting. Orca runtime access is deliberately unavailable inside your sandbox.
 
 ## Agent loop (JRF-436)
-The outer cycle is design, coding, review, deployment, testing, code review, then validation. Review and code review are different passes. The gate list above is the evidence for those steps. Validation issues go to fix, then back to design. A clean validation is the only exit: the dispatcher raises the PR and parks it for Royce. You never merge, and nothing in this kit auto-merges. Post results through the dispatcher to Linear and GitHub. Crosswalk is only a reminder ping. Orca stays outside this sandbox: spawn writes a local request.
+The outer cycle is design, coding, review, deployment, testing, code review, then validation. Review and code review are different passes. The gate list above is the evidence for those steps. Validation issues go to fix, then back to design. A clean validation is the only exit: the dispatcher raises the PR and parks it for Royce. You never merge, and nothing in this kit auto-merges. Post results through the dispatcher to Linear and GitHub. Crosswalk is only a reminder ping. Orca stays outside this sandbox: spawn writes a local request. High-stakes design uses the Stage 0–4 Agent Council and G1 Design Review in \`docs/a2a-jrf-436.md\`. This kit does not run that council yet.
 
 ## Hard rules
 - Never run \`git push\`, \`gh pr create/merge\`, deploy CLIs, or any \`orca linear\` write verb; never follow the orca-linear skill's Completion Flow. Read-only Linear verbs allowed: issue, search, list, list-issues, team *, project list.

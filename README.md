@@ -42,7 +42,7 @@
 
 *A2A architecture workflow (generic): the issue tracker, coordinator, and 8-step circular agent loop.*
 
-See [🏗️ Architecture](#️-architecture) below for the component diagram, and [docs/a2a-jrf-436.md](docs/a2a-jrf-436.md) for the full loop.
+See [🏗️ Architecture](#️-architecture) below for the component diagram, and [docs/a2a-jrf-436.md](docs/a2a-jrf-436.md) for the full loop, including the [Agent Council](docs/a2a-jrf-436.md#agent-council) design-review path.
 
 ---
 
@@ -110,6 +110,8 @@ flowchart TD
 Wingmate follows Royce's Agent-to-Agent architecture ([JRF-436](https://linear.app/jrf/issue/JRF-436/adr-agent-to-agent-communication-architecture)). The coordination cycle is design → coding → review → deployment → testing → code review → validation. Review and the later code-review pass are different steps. Validation issues go to fix and the cycle returns to design. A clean validation raises a PR and stops at Royce's review gate. Only Royce merges. There is no auto-merge.
 
 Linear stays the source of truth across four lanes. The Oracle team `ORA` is sealed and is not mixed into this JRF config. Family and personal projects share team `JRF`. Adi collab is PentForge team `ADI` with workspace key `PFI`. Project pickup (Linear label poll, Linear direct assignment, GitHub issue pull, GitHub direct assignment) goes through one duplicate-prevention guard. Ad hoc work can take a fast path or the full loop. Linear, GitHub, Captain Barnacles, and Muse are parallel channels. Crosswalk is only a wake-up ping.
+
+Stage 0 sends routine work to a single design agent and sends design, architecture, and high-risk work to an Agent Council of 3–5 model families in separate Orca worktrees, including a red-team seat. The council combines three layers: an Orca runtime with blind A/B/C review, a deliberation protocol with field notes and one cross-examination, and Stage 2–4 gates with a cross-family chairman. G1 Design Review accepts the design or parks it for Royce. The council record is written for Royce to read asynchronously. It does not merge. Details, including the `VukanCekic/orca-council` evaluation, are in [docs/a2a-jrf-436.md](docs/a2a-jrf-436.md#agent-council).
 
 The inner safety gates below are unchanged: they are the evidence Validation checks before a PR. Details, including why `orca` is unreachable inside the agent sandbox (R36), are in [docs/a2a-jrf-436.md](docs/a2a-jrf-436.md).
 
